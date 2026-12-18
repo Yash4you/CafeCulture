@@ -1,0 +1,1 @@
+{"name": "BrewFlow Caf\u00e9", "short_name": "BrewFlow", "start_url": "/", "display": "standalone", "background_color": "#fff8f0", "theme_color": "#3e2723", "icons": [{"src": "/mark.svg", "type": "image/svg+xml", "sizes": "any"}, {"src": "/mark-192.png", "type": "image/png", "sizes": "192x192"}, {"src": "/mark-512.png", "type": "image/png", "sizes": "512x512"}]}
