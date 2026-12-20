@@ -8,7 +8,7 @@ flowchart LR
     Guest <-->|Authenticated rooms| WS[Socket.IO]
     Staff <-->|Authenticated rooms| WS
     API -->|Committed changes| WS
-    API -->|Mongoose transactions| DB[(MongoDB replica set)]
+    API -->|Mongoose| DB[(MongoDB)]
     API -->|Orders, payments, refunds| RP[Razorpay]
     RP -->|Signed raw webhook| API
     Guest -->|Hosted checkout| RP
@@ -52,7 +52,11 @@ All root models other than Cafe carry a branch reference. BRANCH selects one slu
 
 Add-ons, size charges, purchased lines, status and ledger histories are embedded subdocuments. The order snapshots item name, category, customization, unit price, tax rate, totals, café details and table number. Coupon code is historical. A payment record tracks a gateway order across attempts. Invoice and refund are unique by order. Checkout keys are unique within a guest. Reviews are limited to one per delivered order. Staff do not receive card details.
 
-## Consistency
+## Local demo and production consistency
+
+The development launcher connects to an ordinary MongoDB service or starts an installed local mongod. It initializes the local demo branch before Vite starts. MongoDB topology is detected via the hello command. With a standalone server, the demo queues multi-step writes in a single API process. This prevents concurrent callbacks and status changes from interleaving in the process. A crash can still interrupt a multi-document update. Use only sample data in this mode.
+
+The transaction guarantees below apply to a replica set or Atlas. Real payments and production startup require a deployment with transaction support.
 
 1. The quote discards client amounts. Checkout recomputes totals and checks the displayed total before reserving coupon capacity and inserting order and payment together. Percentages round once to the nearest paise. Tax applies after discounts and before voluntary tips.
 2. The gateway request runs outside MongoDB transactions. Only the winning gateway ID can be returned for payment. An interrupted gateway request can leave an unused remote order. Retry the same checkout key to recover. Pending reservations expire after 20 minutes.

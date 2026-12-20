@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import express from 'express'
 import helmet from 'helmet'
 import cors from 'cors'
@@ -232,22 +233,34 @@ app.use((e, req, res, next) => {
   const invalid = e instanceof z.ZodError || ['CastError', 'ValidationError'].includes(e.name)
   const status = invalid ? 400 : e.code === 11000 || e.name === 'VersionError' ? 409 : e.status || 500
   if (status >= 500) console.error(e.name, e.code || '', prod ? '' : e.message)
-  res
-    .status(status)
-    .json({
-      error: invalid
-        ? 'Check your input ' + (e.issues?.[0]?.path?.join('.') || '')
-        : e.code === 11000
-          ? 'Already exists'
-          : status >= 500
-            ? 'Service unavailable. Please try again.'
-            : e.message,
-    })
+  res.status(status).json({
+    error: invalid
+      ? 'Check your input ' + (e.issues?.[0]?.path?.join('.') || '')
+      : e.code === 11000
+        ? 'Already exists'
+        : status >= 500
+          ? 'Service unavailable. Please try again.'
+          : e.message,
+  })
 })
-await connect()
-const current = await branch()
-if (prod) check(!current?.sandbox, 'Do not use demo data in production')
-if (demo) check(!current || current.sandbox, 'Demo payments require a demo branch')
+let current
+export async function start({ initializeDemo = false } = {}) {
+  await connect()
+  current = await branch()
+  if (!current && demo && initializeDemo) {
+    const { seed } = await import('./seed.js')
+    console.log('Preparing BrewFlow demo data…')
+    await seed()
+    current = await branch()
+  }
+  if (prod) check(!current?.sandbox, 'Do not use demo data in production')
+  if (demo) check(!current || current.sandbox, 'Demo payments require a demo branch')
+  const port = Number(env.PORT || 4000)
+  server.listen(port)
+  await once(server, 'listening')
+  console.log('BrewFlow listening', port, demo ? 'DEMO' : 'Razorpay')
+  setInterval(() => maintain().catch(() => console.error('Payment maintenance failed')), 60000).unref()
+}
 let sweeping = false
 async function maintain() {
   if (sweeping || !current) return
@@ -289,7 +302,4 @@ async function maintain() {
     sweeping = false
   }
 }
-setInterval(() => maintain().catch(() => console.error('Payment maintenance failed')), 60000).unref()
-server.listen(env.PORT || 4000, () =>
-  console.log('BrewFlow listening', env.PORT || 4000, demo ? 'DEMO' : 'Razorpay'),
-)
+if (process.argv[1] === import.meta.filename) await start()

@@ -1,6 +1,6 @@
 # BrewFlow implementation plan
 
-- Phase 1 — Toolchain and persistence. Use one Node project, Vite client, Express server and a persistent local MongoDB replica set for development. Define branch-scoped models and indexes, embedded snapshots and validated prices. Seed only explicit demo databases.
+- Phase 1 — Toolchain and persistence. Use one Node project, Vite client, Express server and a local MongoDB Community Server for development. Define branch-scoped models and indexes, embedded snapshots and validated prices. Seed only explicit demo databases.
 - Phase 2 — Identity and menu. Issue separate guest and staff cookies. Bind guests to a table generation and staff to a current account. Implement QR issuance, availability, modifiers, server quotes, cart restoration and service calls.
 - Phase 3 — Settlement and fulfilment. Reserve limited coupons transactionally. Implement idempotent checkout, signature and capture checks, reconciliation, refunds and immutable invoice data. Enforce transitions with conditional writes. Broadcast authenticated invalidations. Verify guest ownership on every read.
 - Phase 4 — Customer experience. Design a branded responsive menu with local photography, discovery and filters, customization, checkout, progress, receipts and reviews. Add install metadata and notifications.

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+const api = 'http://127.0.0.1:' + (process.env.PORT || 4000)
 export default defineConfig({
   envDir: '..',
   plugins: [react(), tailwindcss()],
@@ -15,8 +16,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:4000',
-      '/socket.io': { target: 'http://127.0.0.1:4000', ws: true },
+      '/api': api,
+      '/socket.io': { target: api, ws: true },
     },
   },
 })

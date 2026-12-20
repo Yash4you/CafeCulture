@@ -113,7 +113,8 @@ export async function seed() {
     throw Error('Seed requires a development database named brewflow_demo or brewflow_test*')
   if (await branch()) return
   await atomic(async () => {
-    const cafe = await Cafe.create({
+    // Publish the branch only after all of its sample records exist.
+    const cafe = new Cafe({
       slug: env.BRANCH || 'brewflow',
       name: 'BrewFlow',
       address: '12 Park Street, Bengaluru, Karnataka',
@@ -276,9 +277,10 @@ export async function seed() {
         dishes: [{ item, rating: i < 3 ? 4 : 5 }],
       })
     }
+    await cafe.save()
   })
 }
-if (process.argv[1]?.endsWith('/seed.js')) {
+if (process.argv[1] === import.meta.filename) {
   await connect()
   await seed()
   await mongoose.disconnect()
