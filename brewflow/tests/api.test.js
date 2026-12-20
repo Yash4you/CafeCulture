@@ -189,7 +189,12 @@ test('staff revocation, café settings, assisted sessions, catalog and coupons',
   const payload = { lines: [{ item: item._id, qty: 1 }], coupon: code }
   const { total } = await guest('/quote', payload)
   assert.equal(total, 11025)
-  await guest('/checkout', { ...payload, total, key: randomUUID() })
+  // A stale quote must not consume the final coupon on standalone MongoDB.
+  await guest('/checkout', { ...payload, total: 1, key: randomUUID() }, 409)
+  const checkout = { ...payload, total, key: randomUUID() }
+  const [first, retry] = await Promise.all([guest('/checkout', checkout), guest('/checkout', checkout)])
+  assert.equal(first._id, retry._id)
+  assert.equal(first.gatewayId, retry.gatewayId)
   await guest('/quote', payload, 400)
   await owner('/items/' + item._id + '/archive', {})
   await guest('/quote', { lines: payload.lines }, 409)

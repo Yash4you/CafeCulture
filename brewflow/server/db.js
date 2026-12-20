@@ -23,7 +23,16 @@ if (
 if (!prod && !demo && !env.RAZORPAY_KEY_ID?.startsWith('rzp_test_'))
   throw Error('Use test keys in development')
 mongoose.set('transactionAsyncLocalStorage', true)
-export const atomic = (fn) => mongoose.connection.transaction(fn)
+// A standalone MongoDB server cannot run multi-document transactions.
+// Serialize demo writes in this process. Real payments always require transactions.
+let standalone = false
+let writeQueue = Promise.resolve()
+export function atomic(fn) {
+  if (!standalone) return mongoose.connection.transaction(fn)
+  const result = writeQueue.then(() => fn())
+  writeQueue = result.catch(() => {})
+  return result
+}
 const { Schema } = mongoose
 const ref = (model, required = true) => ({
   type: Schema.Types.ObjectId,
@@ -255,7 +264,21 @@ export const Log = model('ActivityLog', {
 })
 export async function connect() {
   await mongoose.connect(uri, { autoIndex: false, serverSelectionTimeoutMS: 6000 })
+  const hello = await mongoose.connection.db.admin().command({ hello: 1 })
+  standalone = !hello.setName && hello.msg !== 'isdbgrid'
+  const fixture = env.NODE_ENV === 'test' && mongoose.connection.name.startsWith('brewflow_test_')
+  if (standalone && (prod || (!demo && !fixture))) {
+    await mongoose.disconnect()
+    throw Error(
+      'Real payments require MongoDB Atlas or a replica set. Use PAYMENTS=demo for standalone MongoDB.',
+    )
+  }
   await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()))
+  console.log(
+    'MongoDB connected:',
+    mongoose.connection.name,
+    standalone ? '(standalone)' : '(transactions enabled)',
+  )
 }
 export const branch = () => Cafe.findOne({ slug: env.BRANCH || 'brewflow' })
 export const time = (d) =>

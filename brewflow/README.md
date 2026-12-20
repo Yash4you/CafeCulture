@@ -4,19 +4,26 @@ A QR ordering system for a single café branch. Customers use a browser. The kit
 
 ## Run locally
 
-Use Node 24, npm, Docker with Compose v2, and ports 27017, 4000, 4100 and 5173. From the extracted brewflow directory run
+Install [Node.js 22.19+ or 24 LTS](https://nodejs.org/) and [MongoDB Community Server](https://www.mongodb.com/try/download/community). On Windows, leave **Install MongoD as a Service** enabled in the installer. MongoDB Compass is an optional viewer. The database engine is MongoDB Community Server.
+
+Extract the ZIP to a fresh folder. In VS Code, open the folder containing `package.json`, `client` and `server`. Open a terminal there and run
 
 ```sh
-npm ci
-cp .env.example .env
-docker compose up -d --wait
-npm run seed
 npm run dev
 ```
 
-Keep an existing .env if present. The bundled MongoDB is a loopback-only development replica set with a persistent volume. Transactions require a replica set. An existing MongoDB replica set or Atlas cluster can replace Docker. Use an isolated database named brewflow_demo for the demo. In the prepared Cloud workspace MongoDB may already be running as brewflow-db. Reuse that instance instead of starting a second copy on 27017.
+If PowerShell blocks npm.ps1, use `npm.cmd run dev`. On the first run, npm installs the locked dependencies automatically. This step needs an internet connection. The launcher connects to MongoDB, initializes sample data once, starts the API on port 4000, and starts Vite on port 5173. No .env or manual seed step is needed for this local demo.
 
-Go to http://localhost:5173 for a Table 05 demo. Without a persistent JWT_SECRET a server restart invalidates sign-ins. Set a random secret locally to retain cookies across restarts. The frontend talks to port 4000 through Vite. To test the built UI from one process, set CLIENT_ORIGIN to http://localhost:4000, unset VITE_API and run `npm run build && npm start`. When testing with another device use a trusted HTTPS origin accessible to that device and regenerate printed links with the correct origin. Localhost on a phone points to the phone.
+Visit **http://localhost:5173** for Table 05. Leave the terminal open. Stop with Ctrl+C. Subsequent launches use the same command. Frontend edits reload automatically. Restart the command after changing backend files.
+
+### Local data and troubleshooting
+
+- The default database is `brewflow_demo` at `127.0.0.1:27017`. If MongoDB is already running, BrewFlow uses it and leaves it running on exit.
+- If that port is free and no MONGODB_URI is configured, the launcher looks for the installed mongod binary on PATH or in the usual Windows Program Files directory. It starts a loopback-only MongoDB process using `.data/mongodb` in this project. Keep this folder to retain your data and use the same MongoDB instance on subsequent runs. A separately installed system service has a different data folder.
+- If startup reports a missing mongod, install MongoDB Community Server or start the MongoDB service in Windows Services. For a local process error, check `.data/mongod.log`. For an occupied port, close the old BrewFlow terminal before starting another copy.
+- If dependencies were only partially installed, run `npm install` and retry. For diagnostics visit http://localhost:4000/api/health and check that ready and demo are true.
+- For custom configuration, copy `.env.example` to `.env`. An explicit MONGODB_URI always uses the configured server. Automatic seeding is limited to the local brewflow_demo database in demo mode. For an already running development database, `npm run seed` remains available. Set a long random JWT_SECRET locally to retain cookies across restarts.
+- A standalone MongoDB instance supports the local demo. Use a replica set or Atlas for payment gateway testing and production. See [deployment instructions](docs/DEPLOY.md).
 
 ### Demo sign-in
 
@@ -39,7 +46,7 @@ The seed is additive only for a missing branch, with 20 tables, 12 categories, 5
 
 ## Tests
 
-Start the local MongoDB replica set first. The tests require a free port 4100 and create a unique test database on loopback. The runner cleans up its own temporary database. A system Chromium at /usr/bin/chromium is used when present. Otherwise install a Playwright browser first.
+Start MongoDB on port 27017 first. If the development launcher manages MongoDB, leave it running and use a second terminal. The tests require a free port 4100 and create a unique test database on loopback. The runner cleans up its own temporary database. A system Chromium at /usr/bin/chromium is used when present. Otherwise install a Playwright browser first.
 
 ```sh
 npx playwright install chromium

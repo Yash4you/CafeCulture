@@ -44,7 +44,7 @@ const gateway = demo
   ? null
   : new Razorpay({ key_id: env.RAZORPAY_KEY_ID, key_secret: env.RAZORPAY_KEY_SECRET })
 const within = (now, a, b) => !a || !b || a === b || (a < b ? now >= a && now < b : now >= a || now < b)
-export async function quote(cafe, body, reserve = false) {
+export async function quote(cafe, body) {
   const data = input.parse(body),
     now = time(Date.now())
   check(!cafe.paused && within(now, cafe.open, cafe.close), 'Ordering is currently closed')
@@ -89,10 +89,6 @@ export async function quote(cafe, body, reserve = false) {
       'Coupon is unavailable for this cart',
     )
     discount = Math.min(subtotal, c.kind === 'fixed' ? c.value : Math.round((subtotal * c.value) / 100))
-    if (reserve) {
-      c.used++
-      await c.save()
-    }
   }
   const tax = Math.round(((subtotal - discount) * cafe.tax) / 100),
     total = subtotal - discount + tax + data.tip
@@ -116,13 +112,24 @@ export async function checkout({ guest, cafe, table, body }) {
   if (!order) {
     try {
       order = await atomic(async () => {
-        const price = await quote(cafe, body, true)
+        // Recheck inside the write queue for concurrent retries with one key.
+        const previous = await Order.findOne(query)
+        if (previous) return previous
+        const price = await quote(cafe, body)
         check(body.total === price.total, 'Total changed. Refresh your cart.', 409)
         check(
           await Table.exists({ _id: table.id, active: true, generation: guest.generation }),
           'Table session closed',
           403,
         )
+        // Reserve only after validation so a stale quote cannot consume the last use.
+        if (price.coupon) {
+          const reserved = await Coupon.updateOne(
+            { cafe, code: price.coupon, active: true, $expr: { $lt: ['$used', '$limit'] } },
+            { $inc: { used: 1 } },
+          )
+          check(reserved.modifiedCount === 1, 'Coupon is unavailable for this cart', 409)
+        }
         const o = await Order.create({
           ...query,
           ...price,
